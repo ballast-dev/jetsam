@@ -1,0 +1,11 @@
+# build artifacts
+build/
+**.so
+**.a
+
+# built packages 
+daemonizer*
+
+# environments
+.venv/
+.vscode/
