@@ -1,20 +1,15 @@
 /* Heavily inspired by nix-processmgmt (MIT License)
  * https://github.com/svanderburg/nix-processmgmt/blob/master/webapp/daemonize.c
  */
-
+#define PY_SSIZE_T_CLEAN
+#include <Python.h>
 #include <fcntl.h>
 #include <signal.h>
 #include <stdint.h>
-#include <stdio.h>
-#include <stdlib.h>
-#include <string.h>
 #include <sys/resource.h>
 #include <sys/stat.h>
 #include <sys/time.h>
 #include <sys/types.h>
-#include <unistd.h>
-
-#include "journal.h"
 
 // Both Linux and MacOS have /dev/null
 #define DEV_NULL_PATH ("/dev/null")
@@ -91,34 +86,78 @@ static bool attach_standard_file_descriptors_to_null() {
     int null_fd_write;
     int retval;
 
-    retval &= (null_fd_read = open(DEV_NULL_PATH, O_RDONLY)) != -1;
-    retval &= (null_fd_write = open(DEV_NULL_PATH, O_WRONLY)) != -1;
-    retval &= dup2(null_fd_read, STDIN_FILENO) != -1;
-    retval &= dup2(null_fd_write, STDOUT_FILENO) != -1;
-    retval &= dup2(null_fd_write, STDERR_FILENO) != -1;
+    retval |= (null_fd_read = open(DEV_NULL_PATH, O_RDONLY)) != -1;
+    retval |= (null_fd_write = open(DEV_NULL_PATH, O_WRONLY)) != -1;
+    retval |= dup2(null_fd_read, STDIN_FILENO) != -1;
+    retval |= dup2(null_fd_write, STDOUT_FILENO) != -1;
+    retval |= dup2(null_fd_write, STDERR_FILENO) != -1;
 
     return retval;
 }
 
 static bool create_pid_file(char const *pid_path) {
-    pid_t my_pid = getpid();
-    char my_pid_str[10];
-    int fd;
+    pid_t pid = getpid();
+    char pid_num_str[10];
 
-    sprintf(my_pid_str, "%d", my_pid);
-    fd = open(pid_path, O_CREAT | O_EXCL | O_WRONLY, S_IRUSR | S_IWUSR);
+    sprintf(pid_num_str, "%d", pid);
 
-    if (fd == -1) {
+    FILE *f = fopen(pid_path, "w+");
+    if (fwrite(pid_num_str, sizeof(char), 10, f) != 10) {
+        fprintf(stderr, ".... %m\n");
         return false;
     }
 
-    if (write(fd, my_pid_str, strlen(my_pid_str)) == -1) {
-        return false;
-    }
+    // fd = open(pid_path, 
+    //     O_CLOEXEC | O_TRUNC | O_RDWR, // create | truncate | read/write
+    //     S_IRUSR | S_IWUSR | S_IRGRP | S_IWGRP // chmod 660
+    // );
+    // if (fd == -1) {
+    // }
 
-    close(fd);
+    // if (write(fd, my_pid_str, strlen(my_pid_str)) == -1) {
+    //     fprintf(stderr, "can't write\n");
+    //     return false;
+    // }
+
+    // close(fd);
+
+
     return true;
 }
+
+
+
+PyObject *daemonize(PyObject *unused, PyObject *args) {
+    char const *pid_path;
+    PyObject *callback;
+
+    // Receive a single argument which can be any Python object
+    // note: the object's reference count is NOT increased (but it's pinned by
+    // the argument tuple).
+    if (!PyArg_ParseTuple(args, "sO", &pid_path, &callback)) {
+        PyErr_SetString(PyExc_TypeError, "daemonize: incorrect arguments");
+        return NULL;
+    }
+
+    // determine whether the object is in fact callable
+    if (!PyCallable_Check(callback)) {
+        PyErr_SetString(PyExc_TypeError, "daemonize: a function is required");
+        return NULL;
+    }
+
+    // Py_InitializeEx(0);  // don't register signal handlers
+    // PyObject *global_dict = PyModule_GetDict(PyImport_AddModule("__main__"));
+    // PyObject *py_func = PyDict_GetItemString(global_dict, callback);
+    PyObject *result = PyObject_CallObject(callback, NULL);
+    if (!result) {
+        PyErr_SetString(PyExc_ChildProcessError, "oh no...");
+        return NULL;
+    }
+
+    Py_RETURN_TRUE; 
+    // Py_FinalizeEx();
+}
+
 
 /**
  * daemonize will handle creating and ending the processes
@@ -128,19 +167,36 @@ static bool create_pid_file(char const *pid_path) {
  * @param callback: pointer to function to invoke once daemonized
  * @return void: the result of this call is program termination
  */
-void daemonize(char const *pid_path, void (*callback)()) {
-    journal::open("daemonizer");
+
+static PyObject *done_for(PyObject *unused, PyObject *args) {
+    // char const *pid_path, void (*callback)()
+    char const *pid_path;
+    char const *callback;
+
+    // Receive a single argument which can be any Python object
+    // note: the object's reference count is NOT increased (but it's pinned by
+    // the argument tuple).
+    // if (!PyArg_ParseTuple(args, "sO", &pid_path, &callback)) {
+    //     PyErr_SetString(PyExc_TypeError, "daemonize: incorrect arguments");
+    //     return NULL;
+    // }
+
+    // // determine whether the object is in fact callable
+    // if (!PyCallable_Check(callback)) {
+    //     PyErr_SetString(PyExc_TypeError, "daemonize: a function is required");
+    //     return NULL;
+    // }
 
     if (!close_non_standard_file_descriptors()) {
-        journal::log(LOG_ERR, "Unable to close non standard fds");
-        exit(-1);
+        PyErr_SetString(PyExc_Exception, "daemonize: unable to close non standard fds");
+        return NULL;
     }
 
     reset_signal_handlers_to_default();
 
     if (!clear_signal_mask()) {
-        journal::log(LOG_ERR, "Unable to clear signal mask");
-        exit(-3);
+        PyErr_SetString(PyExc_OSError, "daemonize: Unable to clear signal mask");
+        return NULL;
     }
 
     pid_t pid = fork(); // from this point on (parent and child) are running
@@ -150,8 +206,10 @@ void daemonize(char const *pid_path, void (*callback)()) {
         // sequence %m will be replaced by the error message string
         // strerror(errno).  The format string need not include a
         // terminating newline character.
-        journal::log(LOG_ERR, "Initial fork failed! %m");
-        exit(1);
+
+        // journal::log(LOG_ERR, "Initial fork failed! %m");
+        PyErr_SetString(PyExc_OSError, "daemonize: initial fork failed");
+        return NULL;
     }
 
     if (pid > 0) {
@@ -164,25 +222,34 @@ void daemonize(char const *pid_path, void (*callback)()) {
 
         // Releases from "controlling" terminal (CTTY)
         if (setsid() == -1) {
-            journal::log(LOG_ERR, "Unable to set session ID in child, %m");
-            exit(2);
+            // journal::log(LOG_ERR, "Unable to set session ID in child, %m");
+            PyErr_SetString(PyExc_OSError, "daemonize: unable to set session ID in child process");
+            return NULL;
         }
 
         // Fork again!, so that the terminal can not be acquired again
-        pid_t pid = fork();
+        pid = fork();
 
         if (pid == 0) { // ANOTHER CHILD process
 
-            if (!attach_standard_file_descriptors_to_null()) {
-                journal::log(LOG_ERR, "Cannot attach standard fds to null, %m");
-                exit(3);
-            }
+            // if (!attach_standard_file_descriptors_to_null()) {
+            //     // journal::log(LOG_ERR, "Cannot attach standard fds to null, %m");
+            //     PyErr_SetString(PyExc_OSError, "daemonize: Cannot attach standard fds to null");
+            //     return NULL;
+            // }
 
             // The umask (a setting that globally alters file permissions of newly created files)
             // may have been adjusted by the calling process, causing directories and files
             // created by the daemon to have unpredictable file permissions. As a countermeasure,
             // we should reset the umask to 0 with the following function call:
             umask(0);
+
+            if (!create_pid_file(pid_path)) {
+                // journal::log(LOG_ERR, "Unable to create pid file: %s, %m", pid_path);
+                PyErr_SetFromErrno(PyExc_PermissionError);
+                // PyErr_SetString(PyExc_PermissionError,"daemonize: Unable to create pid file");
+                return NULL;
+            }
 
             // Changing current working directory to / in the daemon process
             // The daemon process also inherits the current working directory
@@ -195,21 +262,51 @@ void daemonize(char const *pid_path, void (*callback)()) {
             // partition that is guaranteed to stay mounted while the system
             // is running:
             if (chdir("/") == -1) {
-                journal::log(LOG_ERR, "Unable to change directory to '/', %m");
-                exit(4);
+                // for errno.h "daemonize: unable to change directory to '/', %m");
+                PyErr_SetString(PyExc_PermissionError, "daemonize: unable to change directory to '/'");
+                return NULL;
             }
 
-            if (!create_pid_file(pid_path)) {
-                journal::log(LOG_ERR, "Unable to create pid file: %s, %m", pid_path);
-                exit(5);
+            // need to create a new python interpreter? 
+            // Py_NewInterpreter();
+            Py_InitializeEx(0);  // don't register signal handlers
+            PyObject *global_dict = PyModule_GetDict(PyImport_AddModule("__main__"));
+            PyObject *py_func = PyDict_GetItemString(global_dict, callback);
+            PyObject *result = PyObject_CallFunction(py_func, NULL);
+            if (!result) {
+                PyErr_SetString(PyExc_ChildProcessError, "oh no...");
+                return NULL;
             }
 
-            journal::close(); // daemons will do their own logging
-            callback();
-            return; // normal termination of daemon (second child)
+                PyErr_SetString(PyExc_Exception, "WORKED?");
+                return NULL;
+            
+            Py_FinalizeEx();
+            Py_CLEAR(result);
+            // Py_RETURN_NONE;
+            Py_RETURN_TRUE;
+            // return PyLong_FromLong(23);
         }
 
         exit(0); // exit first child
     }
     // parent already terminated
+}
+
+static PyMethodDef daemonize_method[] = {
+    {"daemonize", daemonize, METH_VARARGS, "Python interface for fputs C library function"},
+    {NULL, NULL, 0, NULL}
+};
+
+
+static struct PyModuleDef daemonize_module = {
+    PyModuleDef_HEAD_INIT,
+    "daemonizer",
+    "Detach from current process and spawn in the background",
+    -1,
+    daemonize_method
+};
+
+PyMODINIT_FUNC PyInit_daemonizer(void) {
+    return PyModule_Create(&daemonize_module);
 }

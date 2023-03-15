@@ -1,5 +1,4 @@
 #include <Python.h>
-
 static PyObject *method_fputs(PyObject *self, PyObject *args) {
     char *str, *filename = NULL;
     int bytes_copied = -1;
