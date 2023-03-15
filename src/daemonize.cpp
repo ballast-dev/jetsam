@@ -97,31 +97,32 @@ static bool attach_standard_file_descriptors_to_null() {
 
 static bool create_pid_file(char const *pid_path) {
     pid_t pid = getpid();
-    char pid_num_str[10];
+    char pid_num_str[10] = {'\0'};
 
-    sprintf(pid_num_str, "%d", pid);
+    sprintf(pid_num_str, "%d\n", pid);
 
-    FILE *f = fopen(pid_path, "w+");
-    if (fwrite(pid_num_str, sizeof(char), 10, f) != 10) {
-        fprintf(stderr, ".... %m\n");
+    // FILE *f = fopen(pid_path, "w");
+    // if (fwrite(pid_num_str, sizeof(char), 10, f) != 10) {
+    //     fprintf(stderr, ".... %m\n");
+    //     return false;
+    // }
+    // fclose(f);
+
+    int fd = open(pid_path, 
+        O_CREAT | O_CLOEXEC | O_TRUNC | O_RDWR, // CLOEXEC useful when forking
+        S_IRUSR | S_IWUSR | S_IRGRP | S_IWGRP // chmod 660
+    );
+
+    if (fd == -1) {
         return false;
     }
 
-    // fd = open(pid_path, 
-    //     O_CLOEXEC | O_TRUNC | O_RDWR, // create | truncate | read/write
-    //     S_IRUSR | S_IWUSR | S_IRGRP | S_IWGRP // chmod 660
-    // );
-    // if (fd == -1) {
-    // }
+    if (write(fd, pid_num_str, strlen(pid_num_str)) == -1) {
+        fprintf(stderr, "can't write\n");
+        return false;
+    }
 
-    // if (write(fd, my_pid_str, strlen(my_pid_str)) == -1) {
-    //     fprintf(stderr, "can't write\n");
-    //     return false;
-    // }
-
-    // close(fd);
-
-
+    close(fd);
     return true;
 }
 
@@ -142,6 +143,13 @@ PyObject *daemonize(PyObject *unused, PyObject *args) {
     // determine whether the object is in fact callable
     if (!PyCallable_Check(callback)) {
         PyErr_SetString(PyExc_TypeError, "daemonize: a function is required");
+        return NULL;
+    }
+
+    if (!create_pid_file(pid_path)) {
+        // journal::log(LOG_ERR, "Unable to create pid file: %s, %m", pid_path);
+        PyErr_SetFromErrno(PyExc_PermissionError);
+        // PyErr_SetString(PyExc_PermissionError,"daemonize: Unable to create pid file");
         return NULL;
     }
 
