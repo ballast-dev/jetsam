@@ -20,7 +20,7 @@ void error(log_t *lg, char const *arg_str) {
     }
     fprintf(lg->fp, "%s\n", arg_str); 
     fflush(lg->fp);
-    end(lg->fp);
+    end(lg);
 }
 
 void end(log_t *lg) {

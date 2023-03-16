@@ -86,10 +86,10 @@ static bool close_non_standard_file_descriptors() {
 // standard file descriptors in the daemon process, because these file descriptors
 // are still connected to the terminal from which we have detached.
 //
-static bool attach_standard_file_descriptors_to_null() {
+static int attach_standard_file_descriptors_to_null() {
     int null_fd_read;
     int null_fd_write;
-    int retval;
+    int retval = 0;
 
     retval |= (null_fd_read = open(DEV_NULL_PATH, O_RDONLY)) != -1;
     retval |= (null_fd_write = open(DEV_NULL_PATH, O_WRONLY)) != -1;
@@ -121,7 +121,7 @@ static bool create_pid_file(char const *pid_path) {
 
 // Clean up environment and spawn new interpreter
 static void run_detached(PyObject *callback) {
-    log_t *lg;
+    log_t *lg = NULL;
 
     if (!clear_signal_mask()) {
         error(lg, "ERROR: Unable to clear signal mask");
@@ -132,7 +132,7 @@ static void run_detached(PyObject *callback) {
 
     if (!close_non_standard_file_descriptors()) {
         error(lg, "ERROR: unable to close non standard fds");
-        return NULL;
+        return;
     }
 
 
@@ -189,8 +189,8 @@ static void run_detached(PyObject *callback) {
 }
 
 
-PyObject *daemonize(PyObject *unused, PyObject *args) {
-    char const *callback;
+PyObject *detach(PyObject *unused, PyObject *args) {
+    PyObject *callback;
 
     if (!PyArg_ParseTuple(args, "O", &callback)) {
         PyErr_SetString(PyExc_TypeError, "daemonize: incorrect arguments");
@@ -233,22 +233,23 @@ PyObject *daemonize(PyObject *unused, PyObject *args) {
             run_detached(callback);
         }
     }
+    Py_RETURN_NONE;
 }
 
-static PyMethodDef daemonize_method[] = {
-    {"daemonize", daemonize, METH_VARARGS, "Python interface for fputs C library function"},
+static PyMethodDef detach_method[] = {
+    {"detach", detach, METH_VARARGS, "Spawns a truly daemonized python function"},
     {NULL, NULL, 0, NULL}
 };
 
 
-static struct PyModuleDef daemonize_module = {
+static struct PyModuleDef detach_module = {
     PyModuleDef_HEAD_INIT,
-    "daemonizer",
+    "detacher",
     "Detach from current process and spawn in the background",
     -1,
-    daemonize_method
+    detach_method
 };
 
-PyMODINIT_FUNC PyInit_daemonizer(void) {
-    return PyModule_Create(&daemonize_module);
+PyMODINIT_FUNC PyInit_detacher(void) {
+    return PyModule_Create(&detach_module);
 }
