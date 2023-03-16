@@ -1,20 +1,15 @@
-# ▓█████▄  ▄▄▄      ▓█████  ███▄ ▄███▓ ▒█████   ███▄    █  ██▓▒███████▒▓█████  ██▀███  
-# ▒██▀ ██▌▒████▄    ▓█   ▀ ▓██▒▀█▀ ██▒▒██▒  ██▒ ██ ▀█   █ ▓██▒▒ ▒ ▒ ▄▀░▓█   ▀ ▓██ ▒ ██▒
-# ░██   █▌▒██  ▀█▄  ▒███   ▓██    ▓██░▒██░  ██▒▓██  ▀█ ██▒▒██▒░ ▒ ▄▀▒░ ▒███   ▓██ ░▄█ ▒
-# ░▓█▄   ▌░██▄▄▄▄██ ▒▓█  ▄ ▒██    ▒██ ▒██   ██░▓██▒  ▐▌██▒░██░  ▄▀▒   ░▒▓█  ▄ ▒██▀▀█▄  
-# ░▒████▓  ▓█   ▓██▒░▒████▒▒██▒   ░██▒░ ████▓▒░▒██░   ▓██░░██░▒███████▒░▒████▒░██▓ ▒██▒
-#  ▒▒▓  ▒  ▒▒   ▓▒█░░░ ▒░ ░░ ▒░   ░  ░░ ▒░▒░▒░ ░ ▒░   ▒ ▒ ░▓  ░▒▒ ▓░▒░▒░░ ▒░ ░░ ▒▓ ░▒▓░
-#  ░ ▒  ▒   ▒   ▒▒ ░ ░ ░  ░░  ░      ░  ░ ▒ ▒░ ░ ░░   ░ ▒░ ▒ ░░░▒ ▒ ░ ▒ ░ ░  ░  ░▒ ░ ▒░
-#  ░ ░  ░   ░   ▒      ░   ░      ░   ░ ░ ░ ▒     ░   ░ ░  ▒ ░░ ░ ░ ░ ░   ░     ░░   ░ 
-#    ░          ░  ░   ░  ░       ░       ░ ░           ░  ░    ░ ░       ░  ░   ░     
-#  ░                                                          ░                        
+#  ▐▄▄▄▄▄▄ .▄▄▄▄▄.▄▄ ·  ▄▄▄· • ▌ ▄ ·. 
+#   ·██▀▄.▀·•██  ▐█ ▀. ▐█ ▀█ ·██ ▐███▪
+# ▪▄ ██▐▀▀▪▄ ▐█.▪▄▀▀▀█▄▄█▀▀█ ▐█ ▌▐▌▐█·
+# ▐▌▐█▌▐█▄▄▌ ▐█▌·▐█▄▪▐█▐█ ▪▐▌██ ██▌▐█▌
+#  ▀▀▀• ▀▀▀  ▀▀▀  ▀▀▀▀  ▀  ▀ ▀▀  █▪▀▀▀
 from setuptools import setup, Extension
 
 with open("README.md", "r") as f:
       long_desc = f.read()
 
-setup(name="daemonizer",
-      version="0.1.6",
+setup(name="jetsam",
+      version="0.1.0",
       description="Takes a function and daemonizes it",
       long_description=long_desc,
       long_description_content_type="text/markdown",
@@ -23,13 +18,11 @@ setup(name="daemonizer",
       license="MIT",
       license_files=["LICENSE"],
       ext_modules=[Extension(
-            name="detacher", 
-            sources=["src/daemonizer/detach.c",
-                     "src/daemonizer/log.c"],
-            include_dirs=["src/daemonizer/"]
+            "detacher", 
+            ["src/jetsam/detach.c", "src/jetsam/log.c"],
       )],
       package_dir={"": "src/"},
-      py_modules=["daemonizer.py"],
+      py_modules=["jetsam"],
       project_urls={"source": "https://gitlab.com/ballast-dev/daemonizer"},
       python_requires=">=3.8",
 )

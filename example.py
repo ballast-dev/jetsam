@@ -1,4 +1,4 @@
-from daemonizer import daemon, detach
+from jetsam import daemon, detach
 import time
 import logging
 

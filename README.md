@@ -9,7 +9,7 @@ To showcase a C library being used as a _native python module_
 
 ## Example 
 ```python
-from daemonizer import daemon
+from jetsam import daemon
 import time
 import logging
 
