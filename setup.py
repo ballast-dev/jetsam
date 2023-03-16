@@ -16,5 +16,5 @@ setup(name="daemonizer",
       description="Takes function and daemonizes it",
       author="Tony B",
       author_email="tony@ballast.dev",
-      ext_modules=[Extension("daemonizer", ["src/daemonize.cpp"])]
+      ext_modules=[Extension("daemonizer", ["src/daemonize.c", "src/log.c"])]
 )
