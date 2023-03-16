@@ -153,22 +153,26 @@ static void run_detached(PyObject *callback) {
         return;
     }
 
+    // Changing current working directory to / in the daemon process
+    // The daemon process also inherits the current working directory
+    // of the caller process. It may happen that the current working
+    // directory refers to an external drive or partition. As a result,
+    // it can no longer be cleanly unmounted while the daemon is running.
+    // 
+    // To prevent this from happening, we should change the current
+    // working directory to the root folder, because that is the only
+    // partition that is guaranteed to stay mounted while the system
+    // is running:
+
+    // TODO: no matter which parent process 'chdir("/")' happens in 
+    // TODO: PyObject_CallObject fails 
+    //// if (chdir("/") == -1) {
+    ////     error(lg, "ERROR: unable to change directory to '/', %m");
+    ////     return;
+    //// }
+
     Py_InitializeEx(0);  // don't register signal handlers
 
-        // Changing current working directory to / in the daemon process
-        // The daemon process also inherits the current working directory
-        // of the caller process. It may happen that the current working
-        // directory refers to an external drive or partition. As a result,
-        // it can no longer be cleanly unmounted while the daemon is running.
-        // 
-        // To prevent this from happening, we should change the current
-        // working directory to the root folder, because that is the only
-        // partition that is guaranteed to stay mounted while the system
-        // is running:
-        // if (chdir("/") == -1) {
-        //     fprintf(log_file, "daemonize: unable to change directory to '/', %m");
-        //     // return NULL;
-        // }
 
     // TODO: Setup signal handling
     // PyOS_sighandler_t
@@ -185,43 +189,6 @@ static void run_detached(PyObject *callback) {
 }
 
 
-// PyObject *daemonize(PyObject *unused, PyObject *args) {
-//     char const *pid_path;
-//     PyObject *callback;
-
-//     // Receive a single argument which can be any Python object
-//     // note: the object's reference count is NOT increased (but it's pinned by
-//     // the argument tuple).
-//     if (!PyArg_ParseTuple(args, "sO", &pid_path, &callback)) {
-//         PyErr_SetString(PyExc_TypeError, "daemonize: incorrect arguments");
-//         return NULL;
-//     }
-
-//     // determine whether the object is in fact callable
-//     if (!PyCallable_Check(callback)) {
-//         PyErr_SetString(PyExc_TypeError, "daemonize: a function is required");
-//         return NULL;
-//     }
-
-
-//     pid_t pid = fork(); // from this point on (parent and child) are running
-
-//     if (pid < 0) {
-//         PyErr_SetString(PyExc_OSError, "daemonize: initial fork failed");
-//         return NULL;
-//     }
-
-//     if (pid > 0) {
-//         Py_RETURN_TRUE; // terminate parent
-//     }
-
-//     if (pid == 0) { // CHILD process
-//         run_headless(pid_path, callback);
-//     }
-//     Py_RETURN_TRUE; // exit child
-// }
-
-
 PyObject *daemonize(PyObject *unused, PyObject *args) {
     char const *callback;
 
@@ -230,7 +197,6 @@ PyObject *daemonize(PyObject *unused, PyObject *args) {
         return NULL;
     }
 
-    // determine whether the object is in fact callable
     if (!PyCallable_Check(callback)) {
         PyErr_SetString(PyExc_TypeError, "daemonize: a function is required");
         return NULL;
@@ -241,11 +207,6 @@ PyObject *daemonize(PyObject *unused, PyObject *args) {
         PyErr_SetString(PyExc_OSError, "daemonize: initial fork failed");
         return NULL;
     }
-
-    // if (chdir("/") == -1) {
-    //     PyErr_SetString(PyExc_OSError, "daemonize: chdir is giving such heartache!");
-    //     return NULL;
-    // }
 
     if (pid > 0) {
         Py_RETURN_NONE; // terminate parent aka return control to python interpreter
@@ -259,7 +220,6 @@ PyObject *daemonize(PyObject *unused, PyObject *args) {
         //
         // ... Thus _true daemon_
         setsid();
-
 
         pid = fork(); // double fork magic
 
