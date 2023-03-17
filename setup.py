@@ -9,7 +9,7 @@ with open("README.md", "r") as f:
       long_desc = f.read()
 
 setup(name="jetsam",
-      version="0.1.dev5",
+      version="0.1.2",
       description="Daemonizes functions: eject and forget!",
       long_description=long_desc,
       long_description_content_type="text/markdown",
