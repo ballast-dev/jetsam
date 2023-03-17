@@ -1,10 +1,10 @@
-# Daemonizer
+# Jetsam
 - True daemonizer using native C calls  
 - Currently only compatible with `*nix` file systems 
+- <u>Extra Paranoid Edition</u> uses that **double fork magic!** 
+> jetsam definition: floating debris ejected from a ship 
 
-> (Extra Paranoid Edition) uses that **double fork magic!** 
-
-## C Extension with room to grow
+## C Extension 
 To showcase a C library being used as a _native python module_
 
 ## Example 
