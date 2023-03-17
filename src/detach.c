@@ -31,7 +31,7 @@
 // countermeasure, the signal handlers must be reset to their default behavior.
 //
 static void reset_signal_handlers_to_default() {
-    for (int i = 1; i < SIGRTMAX; i++) {
+    for (int i = 1; i < NSIG; i++) {
         // SIGKILL and SIGSTOP cannot be overridden
         if (i != SIGKILL && i != SIGSTOP) {
             signal(i, SIG_DFL);
