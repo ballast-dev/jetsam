@@ -16,7 +16,7 @@
 #define DEV_NULL_PATH ("/dev/null")
 // "/tmp" is writable on *nix systems
 // on MacOS /tmp symlinks to /private/tmp which is writable by current user
-#define PID_PATH ("/tmp/daemonizer.pid") 
+#define PID_PATH ("/tmp/jetsam.pid") 
 
 
 /// NOTE: functions have external linkage by default. "static" == internal linkage 
