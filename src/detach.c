@@ -8,16 +8,11 @@
 #include <stdbool.h>
 #include <stdint.h>
 #include <sys/resource.h>
-#include <sys/time.h>
-#include <sys/types.h>
+// #include <sys/time.h>
 #include "log.h"
 
 // Both Linux and MacOS have /dev/null
 #define DEV_NULL_PATH ("/dev/null")
-// "/tmp" is writable on *nix systems
-// on MacOS /tmp symlinks to /private/tmp which is writable by current user
-#define PID_PATH ("/tmp/jetsam.pid") 
-
 
 /// NOTE: functions have external linkage by default. "static" == internal linkage 
 
@@ -100,44 +95,25 @@ static int attach_standard_file_descriptors_to_null() {
     return retval;
 }
 
-static bool create_pid_file(char const *pid_path) {
-    pid_t pid = getpid();
-    char pid_num_str[20] = {'\0'};
-
-    sprintf(pid_num_str, "%d\n", pid);
-
-    int fd = open(pid_path, 
-        O_CREAT | O_CLOEXEC | O_TRUNC | O_RDWR, // CLOEXEC useful when forking
-        S_IRUSR | S_IWUSR | S_IRGRP | S_IWGRP // chmod 660
-    );
-
-    if (fd == -1 || write(fd, pid_num_str, strlen(pid_num_str)) == -1) {
-        return false;
-    }
-
-    close(fd);
-    return true;
-}
-
 // Clean up environment and spawn new interpreter
-static void run_detached(PyObject *callback) {
-    log_t *lg = NULL;
+static void run_detached(char const *func_name, PyObject *callback, char const *logfile) {
+    log_init(logfile); // all daemons append to the same file
 
     if (!clear_signal_mask()) {
-        error(lg, "ERROR: Unable to clear signal mask");
+        log_error("ERROR: Unable to clear signal mask");
         return;
     }
 
     reset_signal_handlers_to_default();
 
     if (!close_non_standard_file_descriptors()) {
-        error(lg, "ERROR: unable to close non standard fds");
+        log_error("ERROR: unable to close non standard fds");
         return;
     }
 
 
     if (!attach_standard_file_descriptors_to_null()) {
-        error(lg, "ERROR: Cannot attach standard fds to null");
+        log_error("ERROR: Cannot attach standard fds to null");
         return;
     }
 
@@ -146,10 +122,9 @@ static void run_detached(PyObject *callback) {
     // created by the daemon to have unpredictable file permissions. As a countermeasure,
     // we should reset the umask to 0 with the following function call:
     umask(0);
-
  
-    if (!create_pid_file(PID_PATH)) {
-        error(lg, "ERROR: unable to create pid file: %m\n"); // errno
+    if (!log_pid(func_name)) {
+        log_error("ERROR: unable to create pid file: %m\n"); // errno
         return;
     }
 
@@ -182,7 +157,7 @@ static void run_detached(PyObject *callback) {
 
     PyObject *result = PyObject_CallObject(callback, NULL);
     if (!result) {
-        error(lg, "unable to call function object");
+        log_error("unable to call function object");
     }
 
     Py_FinalizeEx();
@@ -191,20 +166,25 @@ static void run_detached(PyObject *callback) {
 
 PyObject *detach(PyObject *unused, PyObject *args) {
     PyObject *callback;
+    char const *func_name;
+    char const *logfile;
 
-    if (!PyArg_ParseTuple(args, "O", &callback)) {
-        PyErr_SetString(PyExc_TypeError, "daemonize: incorrect arguments");
+    if (!PyArg_ParseTuple(args, "Oss", &callback, &func_name, &logfile)) {
+        PyErr_SetString(PyExc_TypeError, "jetsam error: incorrect arguments");
         return NULL;
     }
 
     if (!PyCallable_Check(callback)) {
-        PyErr_SetString(PyExc_TypeError, "daemonize: a function is required");
+        PyErr_SetString(PyExc_TypeError, "jetsam error: a function is required");
         return NULL;
     }
 
+    // PyObject *func_name = PyObject_GetAttrString(callback, "__name__");
+    // PyObject_Print(func_name, stdout, Py_PRINT_RAW);
+
     pid_t pid = fork(); // from this point on (parent and child) are running
     if (pid < 0) {
-        PyErr_SetString(PyExc_OSError, "daemonize: initial fork failed");
+        PyErr_SetString(PyExc_OSError, "jetsam error: initial fork failed");
         return NULL;
     }
 
@@ -230,7 +210,7 @@ PyObject *detach(PyObject *unused, PyObject *args) {
         }
 
         if (pid == 0) { // 2nd child process
-            run_detached(callback);
+            run_detached(func_name, callback, logfile);
         }
     }
     Py_RETURN_NONE;
