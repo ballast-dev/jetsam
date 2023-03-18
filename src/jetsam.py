@@ -30,8 +30,6 @@ def remove_logfile() -> None:
 
 def end_daemon(func) -> None:
     global __JETSAM_LOG
-    print(f"debug: log location {__JETSAM_LOG}")
-
     with __file.input(__JETSAM_LOG, inplace=True, encoding="utf-8") as f:
         for line in f:
             (func_name, pid, state) = line.strip("\n").split(":")
