@@ -23,7 +23,7 @@ void log_init(char const *location) {
 bool log_pid(char const *func_name) {
     if (!log.is_open) log_init(NULL);
     pid_t pid = getpid();
-    fprintf(log.fp, "%s:%d\n", func_name, pid);
+    fprintf(log.fp, "%s:%d:running\n", func_name, pid);
     if (ferror(log.fp)) {
         return false;
     }
