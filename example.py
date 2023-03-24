@@ -19,8 +19,6 @@ def func1():
         time.sleep(1)
         logging.debug("Truly daemonized!")
 
-
-@daemon
 def func2():
     logging.basicConfig(filename="func2.log", level=logging.DEBUG, filemode="w")
     while True:
@@ -29,7 +27,7 @@ def func2():
 
 
 func1()  # detachs from current interpreter
-func2()  # each function immediately returns
+daemon(func2)  # each function immediately returns 
 
 print("simulate long running process...")
 time.sleep(3)
