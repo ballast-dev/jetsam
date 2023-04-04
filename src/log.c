@@ -2,6 +2,7 @@
 #include <stdio.h>
 #include <fcntl.h>
 #include <sys/types.h>
+#include <unistd.h>
 #include "log.h"
 
 typedef struct log_t {
