@@ -14,43 +14,29 @@ import logging
 import jetsam
 from jetsam import daemon
 
-# jetsam will log pids and errors from daemons 
+# jetsam will log pids and errors from daemons
 # to a single log file. It will also update the file
-# with the current status of the daemon  
-#  
+# with the current status of the daemon
+#
 #   function_name:pid:status
 #
 jetsam.set_logfile("user_daemon.log")  # defaults to /tmp/jetsam.log
 
+
 @daemon
-def func1():
-    logging.basicConfig(
-        filename="func1.log", 
-        level=logging.DEBUG, 
-        filemode="w"
-    )
+def func():
+    logging.basicConfig(filename="func.log", level=logging.DEBUG, filemode="w")
     while True:
         time.sleep(1)
-        logging.debug("Truly daemonized!")
-
-def func2():
-    logging.basicConfig(
-        filename="func2.log", 
-        level=logging.DEBUG, 
-        filemode="w"
-    )
-    while True:
-        time.sleep(1)
-        logging.debug("I can do this all day...")
+        logging.debug("I am running in my own interpreter!")
 
 
-func1()  # detachs from current interpreter
-daemon(func2)  # each function immediately returns 
+func()  # detachs from current interpreter each function immediately returns 
 
-time.sleep(3)  # a long running process...
+print("simulate long running process...")
+time.sleep(3)
 
-jetsam.end_daemon(func1)
-jetsam.end_daemon(func2)
+jetsam.end_daemon(func)
 
-print("Jettison functions with jetsam!")
+print("Eject and forget with jetsam!")
 ```

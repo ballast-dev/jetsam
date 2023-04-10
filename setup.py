@@ -20,7 +20,7 @@ elif system == "Linux":
 
 setup(
     name="jetsam",
-    version="0.2.0",
+    version="0.2.1",
     description="Jettison functions with jetsam!",
     long_description=long_desc,
     long_description_content_type="text/markdown",
