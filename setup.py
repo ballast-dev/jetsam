@@ -20,7 +20,7 @@ elif system == "Linux":
 
 setup(
     name="jetsam",
-    version="0.2.1",
+    version="0.2.2",
     description="Jettison functions with jetsam!",
     long_description=long_desc,
     long_description_content_type="text/markdown",
@@ -39,6 +39,6 @@ setup(
     package_dir={"": "src/"},
     # since package_dir is set, no automatic discovery
     py_modules=["jetsam"],
-    project_urls={"Source Code": "https://gitlab.com/ballast-dev/jetsam"},
+    project_urls={"Source Code": "https://github.com/ballast-dev/jetsam"},
     python_requires=">=3.8",
 )
